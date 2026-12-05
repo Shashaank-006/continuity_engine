@@ -1,0 +1,41 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# Uploads
+backend/uploads/
+
+# Logs
+*.log
+
+# System
+.DS_Store
+Thumbs.db
+
+# Backup archives
+*.zip
+
+# Database backups
+*.dump
+*.sql
+*.bak
+*.backup
+
+# Backup archives
+*.zip
