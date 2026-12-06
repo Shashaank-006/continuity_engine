@@ -61,9 +61,36 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['patient_id'], ['patients.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('hospital_id', 'patient_id')
     )
-    op.add_column('documents', sa.Column('hospital_id', sa.Integer(), nullable=False))
+    op.add_column('documents', sa.Column('hospital_id', sa.Integer(), nullable=True))
+
+    # Preserve any existing documents and patients by associating them with a default hospital
+    bind = op.get_bind()
+    existing_doc_count = bind.execute(sa.text("SELECT COUNT(*) FROM documents")).scalar_one()
+    existing_patient_count = bind.execute(sa.text("SELECT COUNT(*) FROM patients")).scalar_one()
+    if existing_doc_count > 0 or existing_patient_count > 0:
+        default_hospital_id = bind.execute(
+            sa.text(
+                "INSERT INTO hospitals (name, email, is_active) "
+                "VALUES ('Continuity Default Hospital', 'default@continuity.local', true) "
+                "RETURNING id"
+            )
+        ).scalar_one()
+        bind.execute(
+            sa.text("UPDATE documents SET hospital_id = :hid WHERE hospital_id IS NULL"),
+            {"hid": default_hospital_id},
+        )
+        bind.execute(
+            sa.text(
+                "INSERT INTO hospital_patients (hospital_id, patient_id) "
+                "SELECT :hid, id FROM patients "
+                "ON CONFLICT DO NOTHING"
+            ),
+            {"hid": default_hospital_id},
+        )
+
+    op.alter_column('documents', 'hospital_id', existing_type=sa.Integer(), nullable=False)
     op.create_index(op.f('ix_documents_hospital_id'), 'documents', ['hospital_id'], unique=False)
-    op.create_foreign_key(None, 'documents', 'hospitals', ['hospital_id'], ['id'])
+    op.create_foreign_key('fk_documents_hospital_id', 'documents', 'hospitals', ['hospital_id'], ['id'])
     # ### end Alembic commands ###
 
 

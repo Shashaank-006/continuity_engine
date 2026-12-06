@@ -1,161 +1,3 @@
-# from fastapi import APIRouter, Depends, HTTPException, status
-# from sqlalchemy.orm import Session
-
-# from app.api.deps import get_db
-# from app.models.patient import Patient
-# from app.models.document import Document
-
-# from app.schemas.patient import (
-#     PatientCreate,
-#     PatientUpdate,
-#     PatientResponse
-# )
-
-
-# router = APIRouter(
-#     prefix="/api/patients",
-#     tags=["Patients"]
-# )
-
-
-# # 1. CREATE PATIENT
-# @router.post(
-#     "/",
-#     response_model=PatientResponse,
-#     status_code=status.HTTP_201_CREATED
-# )
-# def create_patient(
-#     patient_data: PatientCreate,
-#     db: Session = Depends(get_db)
-# ):
-
-#     existing_patient = db.query(Patient).filter(
-#         Patient.patient_reference == patient_data.patient_reference
-#     ).first()
-
-#     if existing_patient:
-#         raise HTTPException(
-#             status_code=409,
-#             detail="Patient reference already exists"
-#         )
-
-#     new_patient = Patient(
-#         patient_reference=patient_data.patient_reference,
-#         display_name=patient_data.display_name
-#     )
-
-#     db.add(new_patient)
-#     db.commit()
-#     db.refresh(new_patient)
-
-#     return new_patient
-
-
-# # 2. GET ALL PATIENTS
-# @router.get(
-#     "/",
-#     response_model=list[PatientResponse]
-# )
-# def get_patients(
-#     db: Session = Depends(get_db)
-# ):
-
-#     patients = db.query(Patient).all()
-
-#     return patients
-
-
-# # 3. GET ONE PATIENT
-# @router.get(
-#     "/{patient_id}",
-#     response_model=PatientResponse
-# )
-# def get_patient(
-#     patient_id: int,
-#     db: Session = Depends(get_db)
-# ):
-
-#     patient = db.query(Patient).filter(
-#         Patient.id == patient_id
-#     ).first()
-
-#     if not patient:
-#         raise HTTPException(
-#             status_code=404,
-#             detail="Patient not found"
-#         )
-
-#     return patient
-
-
-# # 4. UPDATE PATIENT
-# @router.put(
-#     "/{patient_id}",
-#     response_model=PatientResponse
-# )
-# def update_patient(
-#     patient_id: int,
-#     patient_data: PatientUpdate,
-#     db: Session = Depends(get_db)
-# ):
-
-#     patient = db.query(Patient).filter(
-#         Patient.id == patient_id
-#     ).first()
-
-#     if not patient:
-#         raise HTTPException(
-#             status_code=404,
-#             detail="Patient not found"
-#         )
-
-#     patient.display_name = patient_data.display_name
-
-#     db.commit()
-#     db.refresh(patient)
-
-#     return patient
-
-
-# # 5. DELETE PATIENT
-# @router.delete(
-#     "/{patient_id}",
-#     status_code=status.HTTP_200_OK
-# )
-# def delete_patient(
-#     patient_id: int,
-#     db: Session = Depends(get_db)
-# ):
-
-#     patient = db.query(Patient).filter(
-#         Patient.id == patient_id
-#     ).first()
-
-#     if not patient:
-#         raise HTTPException(
-#             status_code=404,
-#             detail="Patient not found"
-#         )
-
-#     # Prevent deletion if documents are associated
-#     associated_document = db.query(Document).filter(
-#         Document.patient_id == patient_id
-#     ).first()
-
-#     if associated_document:
-#         raise HTTPException(
-#             status_code=409,
-#             detail="Cannot delete patient while documents are associated"
-#         )
-
-#     db.delete(patient)
-#     db.commit()
-
-#     return {
-#         "message": "Patient deleted successfully"
-#     }
-
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -174,6 +16,7 @@ from app.models.user import User
 from app.schemas.patient import (
     PatientCreate,
     PatientUpdate,
+    PatientLanguagePreferenceUpdate,
     PatientResponse,
 )
 
@@ -254,7 +97,8 @@ def create_patient(
     # 3. Create the patient
     new_patient = Patient(
         patient_reference=patient_reference,
-        display_name=patient_data.display_name
+        display_name=patient_data.display_name,
+        preferred_language=patient_data.preferred_language,
     )
 
     # 4. Associate the patient with this hospital
@@ -375,7 +219,58 @@ def update_patient(
     )
 
     patient.display_name = patient_data.display_name
+    if patient_data.preferred_language is not None:
+        patient.preferred_language = patient_data.preferred_language
 
+    db.commit()
+    db.refresh(patient)
+
+    return patient
+
+
+# -----------------------------------------
+# 4B. UPDATE PATIENT PREFERRED LANGUAGE
+# -----------------------------------------
+
+@router.patch(
+    "/{patient_id}/preferred-language",
+    response_model=PatientResponse,
+)
+def update_patient_preferred_language(
+    patient_id: int,
+    language_data: PatientLanguagePreferenceUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.role == "hospital_admin":
+        patient = get_hospital_patient(
+            patient_id,
+            current_user.hospital_id,
+            db,
+        )
+    elif current_user.role == "patient":
+        if current_user.patient_id != patient_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Patient not found",
+            )
+
+        patient = db.query(Patient).filter(
+            Patient.id == patient_id,
+        ).first()
+
+        if not patient:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Patient not found",
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied",
+        )
+
+    patient.preferred_language = language_data.preferred_language
     db.commit()
     db.refresh(patient)
 

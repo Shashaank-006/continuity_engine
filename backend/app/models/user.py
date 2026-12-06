@@ -181,3 +181,9 @@ class User(Base):
         server_default=func.now(),
         nullable=False,
     )
+
+    is_email_verified = Column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )

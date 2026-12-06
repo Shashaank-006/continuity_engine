@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, FileText, Info, LayoutGrid, List } from "lucide-react";
+import { Eye, FileText, Globe, Info, LayoutGrid, List, Sparkles } from "lucide-react";
 import Button from "../../components/common/Button";
 import Modal from "../../components/common/Modal";
 import SearchBar from "../../components/common/SearchBar";
@@ -8,6 +8,7 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorMessage from "../../components/common/ErrorMessage";
 import ExtractedTextModal from "../../components/documents/ExtractedTextModal";
+import PrescriptionExplanationModal from "../../components/documents/PrescriptionExplanationModal";
 import PatientIdentityGate from "../../components/patient/PatientIdentityGate";
 import {
   getDocument,
@@ -20,6 +21,7 @@ import {
   formatFileTypeLabel,
   getDocumentStatusTone,
 } from "../../utils/formatters";
+import { DEFAULT_LANGUAGE } from "../../utils/languages";
 
 function PatientDocumentsContent({ patient, patientId }) {
   const [documents, setDocuments] = useState([]);
@@ -36,6 +38,9 @@ function PatientDocumentsContent({ patient, patientId }) {
   const [detailDoc, setDetailDoc] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+
+  const [explainDoc, setExplainDoc] = useState(null);
+  const preferredLanguage = patient?.preferred_language || DEFAULT_LANGUAGE;
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -113,9 +118,15 @@ function PatientDocumentsContent({ patient, patientId }) {
               prescriptions, lab reports, and clinical files.
             </p>
           </div>
-          <span className="badge badge-neutral">
-            {documents.length} document(s)
-          </span>
+          <div className="toolbar-group">
+            <span className="badge badge-teal">
+              <Globe size={13} />
+              Preferred Language: {preferredLanguage}
+            </span>
+            <span className="badge badge-neutral">
+              {documents.length} document(s)
+            </span>
+          </div>
         </div>
       </div>
 
@@ -249,6 +260,19 @@ function PatientDocumentsContent({ patient, patientId }) {
                               <Eye size={14} />
                               View Text
                             </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => setExplainDoc(doc)}
+                              title={
+                                isExtracted
+                                  ? `Explain prescription in ${preferredLanguage}`
+                                  : "Document must complete text extraction before explanation"
+                              }
+                            >
+                              <Sparkles size={14} />
+                              Explain Prescription
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -321,6 +345,14 @@ function PatientDocumentsContent({ patient, patientId }) {
                       <Eye size={14} />
                       {isExtracted ? "View Text" : "Text Unavailable"}
                     </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setExplainDoc(doc)}
+                    >
+                      <Sparkles size={14} />
+                      Explain Prescription
+                    </Button>
                   </div>
                 </article>
               );
@@ -335,6 +367,14 @@ function PatientDocumentsContent({ patient, patientId }) {
         textData={textModalData}
         loading={textModalLoading}
         error={textModalError}
+      />
+
+      <PrescriptionExplanationModal
+        isOpen={Boolean(explainDoc)}
+        onClose={() => setExplainDoc(null)}
+        patientId={patientId}
+        documentMeta={explainDoc}
+        defaultLanguage={preferredLanguage}
       />
 
       <Modal

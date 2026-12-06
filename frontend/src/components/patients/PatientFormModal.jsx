@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import Modal from "../common/Modal";
 import Button from "../common/Button";
+import {
+  DEFAULT_LANGUAGE,
+  SUPPORTED_LANGUAGES,
+  formatLanguageOption,
+} from "../../utils/languages";
 
 export default function PatientFormModal({
   isOpen,
@@ -11,12 +16,16 @@ export default function PatientFormModal({
 }) {
   const isEditing = Boolean(initialPatient);
   const [displayName, setDisplayName] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState(DEFAULT_LANGUAGE);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
 
   useEffect(() => {
     if (isOpen) {
       setDisplayName(initialPatient?.display_name || "");
+      setPreferredLanguage(
+        initialPatient?.preferred_language || DEFAULT_LANGUAGE
+      );
       setErrors({});
       setServerError("");
     }
@@ -41,6 +50,7 @@ export default function PatientFormModal({
     try {
       await onSubmit({
         display_name: displayName.trim(),
+        preferred_language: preferredLanguage,
       });
     } catch (err) {
       setServerError(err.friendlyMessage || "Unable to save patient.");
@@ -124,6 +134,28 @@ export default function PatientFormModal({
           {errors.displayName && (
             <span className="form-error">{errors.displayName}</span>
           )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="patient-language-select" className="form-label">
+            Preferred Language
+          </label>
+          <select
+            id="patient-language-select"
+            className="form-select"
+            value={preferredLanguage}
+            onChange={(e) => setPreferredLanguage(e.target.value)}
+            disabled={isSubmitting}
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang.value} value={lang.value}>
+                {formatLanguageOption(lang)}
+              </option>
+            ))}
+          </select>
+          <span className="form-hint">
+            Default language for patient-friendly prescription explanations.
+          </span>
         </div>
       </form>
     </Modal>

@@ -103,3 +103,9 @@ class Hospital(Base):
         secondary="hospital_patients",
         back_populates="hospitals",
     )
+
+    verification_status = Column(
+    String(30),
+    default="pending_verification",
+    nullable=False,
+    )

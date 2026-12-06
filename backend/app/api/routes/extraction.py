@@ -149,7 +149,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_hospital_admin
+from app.api.deps import get_db, get_current_user, require_hospital_admin
 from app.models.document import Document
 from app.models.user import User
 from app.services.extraction_service import extract_document_text
@@ -263,19 +263,35 @@ def extract_document(
 def get_extracted_text(
     document_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_hospital_admin)
+    current_user: User = Depends(get_current_user)
 ):
 
-    # Only the originating hospital's admin can retrieve this text
     document = db.query(Document).filter(
-        Document.id == document_id,
-        Document.hospital_id == current_user.hospital_id
+        Document.id == document_id
     ).first()
 
     if not document:
         raise HTTPException(
             status_code=404,
             detail="Document not found"
+        )
+
+    if current_user.role == "hospital_admin":
+        if document.hospital_id != current_user.hospital_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found"
+            )
+    elif current_user.role == "patient":
+        if document.patient_id != current_user.patient_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found"
+            )
+    else:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
         )
 
     if document.status != "extracted":

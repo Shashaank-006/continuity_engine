@@ -1,4 +1,9 @@
 import { createContext, useCallback, useContext, useState } from "react";
+import {
+  clearStoredAccessToken,
+  getStoredAccessToken,
+  setStoredAccessToken,
+} from "../api/apiClient";
 
 export const ROLES = {
   ADMIN: "admin",
@@ -13,6 +18,9 @@ const ADMIN_LOOKUP_ID_KEY = "continuity_admin_lookup_id";
 const RoleContext = createContext(null);
 
 function readStoredRole() {
+  if (!getStoredAccessToken()) {
+    return null;
+  }
   const saved =
     localStorage.getItem(ROLE_STORAGE_KEY) ||
     sessionStorage.getItem(ROLE_STORAGE_KEY);
@@ -51,6 +59,7 @@ function readStoredNumericId(key) {
 
 export function RoleProvider({ children }) {
   const [role, setRoleState] = useState(readStoredRole);
+  const [accessToken, setAccessTokenState] = useState(getStoredAccessToken);
   const [demoUser, setDemoUserState] = useState(readStoredDemoUser);
   const [patientPortalId, setPatientPortalIdState] = useState(() =>
     readStoredNumericId(PATIENT_PORTAL_ID_KEY)
@@ -81,7 +90,15 @@ export function RoleProvider({ children }) {
   );
 
   const setDemoSession = useCallback(
-    ({ role: nextRole, email, rememberMe = false, patientId = null }) => {
+    ({
+      role: nextRole,
+      email,
+      fullName = "",
+      rememberMe = false,
+      patientId = null,
+      accessToken: nextToken = "",
+      user = null,
+    }) => {
       // Clear any previous admin/patient transient state first
       setAdminLookupPatientIdState(null);
       localStorage.removeItem(ADMIN_LOOKUP_ID_KEY);
@@ -92,23 +109,36 @@ export function RoleProvider({ children }) {
       localStorage.removeItem(DEMO_USER_STORAGE_KEY);
       sessionStorage.removeItem(DEMO_USER_STORAGE_KEY);
 
+      if (nextToken) {
+        setStoredAccessToken(nextToken, Boolean(rememberMe));
+        setAccessTokenState(nextToken);
+      } else {
+        clearStoredAccessToken();
+        setAccessTokenState("");
+      }
+
       const storage = rememberMe ? localStorage : sessionStorage;
       if (nextRole === ROLES.ADMIN || nextRole === ROLES.PATIENT) {
         setRoleState(nextRole);
         storage.setItem(ROLE_STORAGE_KEY, nextRole);
 
-        // Only store non-sensitive demo display metadata (never passwords)
+        // Only store non-sensitive display metadata (never passwords)
         const userMeta = {
-          email: (email || "").trim(),
+          id: user?.id ?? null,
+          fullName: fullName || user?.full_name || "",
+          email: (email || user?.email || "").trim(),
           role: nextRole,
+          hospitalId: user?.hospital_id ?? null,
+          patientId: patientId ?? user?.patient_id ?? null,
           rememberMe: Boolean(rememberMe),
         };
         setDemoUserState(userMeta);
         storage.setItem(DEMO_USER_STORAGE_KEY, JSON.stringify(userMeta));
       }
 
-      if (nextRole === ROLES.PATIENT && patientId) {
-        const num = Number(patientId);
+      const resolvedPatientId = patientId ?? user?.patient_id ?? null;
+      if (nextRole === ROLES.PATIENT && resolvedPatientId) {
+        const num = Number(resolvedPatientId);
         if (Number.isInteger(num) && num > 0) {
           setPatientPortalIdState(num);
           localStorage.setItem(PATIENT_PORTAL_ID_KEY, String(num));
@@ -122,6 +152,8 @@ export function RoleProvider({ children }) {
   );
 
   const clearRole = useCallback(() => {
+    clearStoredAccessToken();
+    setAccessTokenState("");
     setRoleState(null);
     setDemoUserState(null);
     setAdminLookupPatientIdState(null);
@@ -161,6 +193,7 @@ export function RoleProvider({ children }) {
     <RoleContext.Provider
       value={{
         role,
+        accessToken,
         demoUser,
         setRole,
         setDemoSession,

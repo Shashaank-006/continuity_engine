@@ -27,6 +27,7 @@
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.languages import DEFAULT_LANGUAGE
 from app.db.base import Base
 import secrets
 
@@ -51,8 +52,17 @@ class Patient(Base):
         nullable=False,
     )
 
+    preferred_language: Mapped[str] = mapped_column(
+        String(50),
+        default=DEFAULT_LANGUAGE,
+        server_default=DEFAULT_LANGUAGE,
+        nullable=False,
+    )
+
     hospitals = relationship(
         "Hospital",
         secondary="hospital_patients",
         back_populates="patients",
     )
+
+    

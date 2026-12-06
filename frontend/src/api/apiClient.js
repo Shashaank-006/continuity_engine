@@ -8,6 +8,29 @@ export const API_BASE_URL =
 
 export const STANDARD_TIMEOUT_MS = 20000;
 export const AI_TIMEOUT_MS = 120000;
+export const AUTH_TOKEN_STORAGE_KEY = "continuity_access_token";
+
+export function getStoredAccessToken() {
+  return (
+    localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ||
+    sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ||
+    ""
+  );
+}
+
+export function setStoredAccessToken(token, rememberMe = false) {
+  localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  if (token) {
+    const storage = rememberMe ? localStorage : sessionStorage;
+    storage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  }
+}
+
+export function clearStoredAccessToken() {
+  localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+}
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -15,6 +38,15 @@ const apiClient = axios.create({
   headers: {
     Accept: "application/json",
   },
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAccessToken();
+  if (token && !config.headers?.Authorization) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 /**

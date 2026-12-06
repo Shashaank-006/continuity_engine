@@ -25,6 +25,7 @@ const INITIAL_VALUES = {
   hospitalName: "",
   designation: "",
   contactNumber: "",
+  patientReference: "",
   email: "",
   password: "",
   confirmPassword: "",
@@ -92,7 +93,7 @@ export default function Signup() {
   return (
     <AuthLayout
       title="Create a Continuity Engine Account"
-      subtitle="Frontend registration flow for Hospital Admins and Patients. Actual account creation will be connected to the backend later."
+      subtitle="Register a Hospital Admin workspace or Patient Portal account."
     >
       {signupResult ? (
         <SignupSuccessCard
@@ -101,6 +102,7 @@ export default function Signup() {
             navigate("/login", {
               state: {
                 role: selectedRole,
+                email: signupResult.email,
                 patientIdentifier:
                   selectedRole === ACCOUNT_TYPES.PATIENT
                     ? signupResult.patientIdentifier
@@ -247,11 +249,26 @@ export default function Signup() {
                 )}
               </div>
 
-              <div className="alert alert-info">
-                <div className="alert-content">
-                  A unique <strong>Patient Reference ID</strong> will be
-                  automatically generated for you once you complete signup.
-                </div>
+              <div className="form-group">
+                <label htmlFor="signup-patient-ref" className="form-label">
+                  Existing Patient Reference ID (optional)
+                </label>
+                <input
+                  id="signup-patient-ref"
+                  type="text"
+                  className="form-input mono"
+                  value={values.patientReference}
+                  onChange={(e) =>
+                    updateField("patientReference", e.target.value)
+                  }
+                  placeholder="e.g., TEST001 or CE-20261128-4B2FCB53"
+                  disabled={submitting}
+                />
+                <span className="form-hint">
+                  If your hospital already registered you, enter your Patient
+                  Reference ID to link your existing records. Otherwise leave
+                  blank to create a new profile.
+                </span>
               </div>
             </>
           )}
@@ -283,13 +300,13 @@ export default function Signup() {
             {submitting ? (
               <>
                 <Loader2 size={15} className="spinner" />
-                Validating Registration...
+                Creating Account...
               </>
             ) : (
               <>
                 {isPatient
-                  ? "Continue Patient Signup (Demo)"
-                  : "Continue Admin Signup (Demo)"}
+                  ? "Create Patient Account"
+                  : "Create Hospital Admin Account"}
                 <ArrowRight size={15} />
               </>
             )}

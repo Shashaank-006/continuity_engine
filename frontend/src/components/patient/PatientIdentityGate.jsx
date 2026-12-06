@@ -96,5 +96,7 @@ export default function PatientIdentityGate({ children }) {
     patient,
     patientId: patient.id,
     clearPatient: () => setPatientPortalId(null),
+    refreshPatient: loadPatient,
+    onPatientUpdated: setPatient,
   });
 }

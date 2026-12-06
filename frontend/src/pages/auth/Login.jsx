@@ -30,11 +30,8 @@ export default function Login() {
   const [selectedRole, setSelectedRole] = useState(() =>
     resolveInitialRole(location)
   );
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => location.state?.email || "");
   const [password, setPassword] = useState("");
-  const [patientIdentifier, setPatientIdentifier] = useState(
-    () => location.state?.patientIdentifier || ""
-  );
   const [rememberMe, setRememberMe] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -74,26 +71,28 @@ export default function Login() {
         email,
         password,
         rememberMe,
-        patientIdentifier: isPatient ? patientIdentifier : "",
       });
 
       setDemoSession({
         role: session.role,
         email: session.email,
+        fullName: session.fullName,
         rememberMe: session.rememberMe,
-        patientId: session.patient?.id || null,
+        patientId: session.patientId || session.user?.patient_id || null,
+        accessToken: session.accessToken,
+        user: session.user,
       });
 
       const targetPath = isPatient ? "/patient/dashboard" : "/admin/dashboard";
       setSuccessMessage(
         isPatient
-          ? "Simulated patient sign-in complete. Opening Patient Portal..."
-          : "Simulated admin sign-in complete. Opening Hospital Admin Dashboard..."
+          ? "Patient sign-in complete. Opening Patient Portal..."
+          : "Admin sign-in complete. Opening Hospital Admin Dashboard..."
       );
       notify.success(
         isPatient
-          ? "Entered Patient Portal (demo session)."
-          : "Entered Hospital Admin Dashboard (demo session)."
+          ? "Signed in to Patient Portal."
+          : "Signed in to Hospital Admin Dashboard."
       );
       navigate(targetPath, { replace: true });
     } catch (err) {
@@ -186,27 +185,6 @@ export default function Login() {
           autoComplete="current-password"
         />
 
-        {isPatient && (
-          <div className="form-group">
-            <label htmlFor="login-patient-id" className="form-label">
-              Patient ID or Reference (optional for demo)
-            </label>
-            <input
-              id="login-patient-id"
-              type="text"
-              className="form-input"
-              value={patientIdentifier}
-              onChange={(e) => setPatientIdentifier(e.target.value)}
-              placeholder="e.g., 2 or PAT-2026-001"
-              disabled={submitting}
-            />
-            <span className="form-hint">
-              If provided, loads that existing patient record on sign-in. Leave
-              blank to enter your Patient ID/Reference inside the portal.
-            </span>
-          </div>
-        )}
-
         <div className="auth-row-between">
           <label className="toggle-label">
             <input
@@ -216,7 +194,7 @@ export default function Login() {
               onChange={(e) => setRememberMe(e.target.checked)}
               disabled={submitting}
             />
-            <span>Remember me (demo preference)</span>
+            <span>Remember me</span>
           </label>
 
           <Link
@@ -243,11 +221,6 @@ export default function Login() {
             </>
           )}
         </Button>
-
-        <span className="form-hint" style={{ textAlign: "center" }}>
-          Demo notice: Enter any valid email and password to preview the
-          frontend workflow.
-        </span>
       </form>
 
       <div className="auth-footer-switch">

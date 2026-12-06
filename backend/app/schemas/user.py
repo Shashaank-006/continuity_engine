@@ -14,7 +14,7 @@ class HospitalRegistrationRequest(BaseModel):
 
     admin_full_name: str = Field(min_length=2, max_length=255)
     admin_email: str = Field(max_length=255)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
     @field_validator(
         "hospital_name",
@@ -35,6 +35,38 @@ class HospitalRegistrationRequest(BaseModel):
     @classmethod
     def normalize_email(cls, value: str) -> str:
         return value.strip().lower()
+
+
+# -------------------------------
+# Patient Registration
+# -------------------------------
+
+class PatientRegistrationRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=255)
+    email: str = Field(max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    patient_reference: str | None = Field(default=None, max_length=100)
+
+    @field_validator("full_name", "email")
+    @classmethod
+    def strip_required_strings(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be empty")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("patient_reference")
+    @classmethod
+    def normalize_reference(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
 
 # -------------------------------
@@ -80,3 +112,22 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class VerifyEmailRequest(BaseModel):
+    email: str = Field(max_length=255)
+    otp: str = Field(pattern=r"^\d{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        value = value.strip().lower()
+
+        if not value:
+            raise ValueError("Email cannot be empty")
+
+        return value
+
+
+class RegistrationPendingResponse(BaseModel):
+    message: str
+    email: str

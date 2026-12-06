@@ -6,9 +6,9 @@ import { ROLES, useRole } from "../../context/RoleContext";
  * and Patient experiences. Note: this is not a substitute for backend auth.
  */
 export default function RoleGuard({ allowedRole, children }) {
-  const { role } = useRole();
+  const { role, accessToken } = useRole();
 
-  if (!role) {
+  if (!role || !accessToken) {
     return <Navigate to="/login" replace />;
   }
 

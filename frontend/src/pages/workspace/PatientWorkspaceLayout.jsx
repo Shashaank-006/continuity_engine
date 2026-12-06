@@ -204,6 +204,9 @@ export default function PatientWorkspaceLayout() {
                   <span className="badge badge-neutral mono">
                     {patient.patient_reference}
                   </span>
+                  <span className="badge badge-teal">
+                    {patient.preferred_language || "English"}
+                  </span>
                   <span className="text-muted mono">ID #{patient.id}</span>
                   <Button
                     variant="ghost"

@@ -33,14 +33,12 @@ export default function SignupSuccessCard({ result, onGoToLogin }) {
             is ready.{" "}
             {result.patientRecordCreated ? (
               <span>
-                Your patient profile has been registered with a unique
-                identifier.
+                Your patient account and profile are active.
               </span>
             ) : (
-              <strong>
-                Auth session is frontend demo mode (no auth account stored on
-                backend).
-              </strong>
+              <span>
+                Your Hospital Admin account is active and ready to sign in.
+              </span>
             )}
           </div>
         </div>

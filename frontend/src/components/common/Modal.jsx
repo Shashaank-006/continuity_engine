@@ -31,7 +31,13 @@ export default function Modal({
       }}
     >
       <div
-        className={`modal-panel ${size === "lg" ? "modal-panel-lg" : ""}`.trim()}
+        className={`modal-panel ${
+          size === "xl"
+            ? "modal-panel-xl"
+            : size === "lg"
+            ? "modal-panel-lg"
+            : ""
+        }`.trim()}
       >
         <div className="modal-header">
           <h3 className="modal-title">{title}</h3>

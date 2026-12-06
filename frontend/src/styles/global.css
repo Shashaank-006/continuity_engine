@@ -571,6 +571,10 @@ button {
   max-width: 780px;
 }
 
+.modal-panel-xl {
+  max-width: 1080px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;

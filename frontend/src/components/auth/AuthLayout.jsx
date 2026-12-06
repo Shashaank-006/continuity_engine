@@ -4,7 +4,7 @@ export default function AuthLayout({
   title,
   subtitle,
   children,
-  footerNotice = "Frontend Demonstration Mode: Authentication, password hashing, and role authorization will be enforced by the FastAPI backend in a later phase.",
+  footerNotice = "Secured with JWT authentication and hospital-level access controls enforced by the FastAPI backend.",
 }) {
   return (
     <div className="auth-shell">

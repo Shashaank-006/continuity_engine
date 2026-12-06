@@ -29,11 +29,13 @@ export function generateUniquePatientReference() {
 export async function createPatient(payload) {
   const displayName = payload.display_name.trim();
   const explicitRef = payload.patient_reference?.trim();
+  const preferredLanguage = payload.preferred_language || undefined;
 
   if (explicitRef) {
     const response = await apiClient.post("/api/patients/", {
       patient_reference: explicitRef,
       display_name: displayName,
+      ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
     });
     return response.data;
   }
@@ -45,6 +47,7 @@ export async function createPatient(payload) {
       const response = await apiClient.post("/api/patients/", {
         patient_reference: generatedRef,
         display_name: displayName,
+        ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
       });
       return response.data;
     } catch (err) {
@@ -58,9 +61,24 @@ export async function createPatient(payload) {
 }
 
 export async function updatePatient(patientId, payload) {
-  const response = await apiClient.put(`/api/patients/${patientId}`, {
+  const body = {
     display_name: payload.display_name.trim(),
-  });
+  };
+  if (payload.preferred_language) {
+    body.preferred_language = payload.preferred_language;
+  }
+  const response = await apiClient.put(`/api/patients/${patientId}`, body);
+  return response.data;
+}
+
+export async function updatePatientLanguagePreference(
+  patientId,
+  preferredLanguage
+) {
+  const response = await apiClient.patch(
+    `/api/patients/${patientId}/preferred-language`,
+    { preferred_language: preferredLanguage }
+  );
   return response.data;
 }
 

@@ -15,6 +15,7 @@ import LoadingSpinner from "../../components/common/LoadingSpinner";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorMessage from "../../components/common/ErrorMessage";
 import PatientIdentityGate from "../../components/patient/PatientIdentityGate";
+import LanguagePreferenceCard from "../../components/patient/LanguagePreferenceCard";
 import { getPatientDocuments } from "../../api/documentApi";
 import { getPatientFacts } from "../../api/clinicalFactApi";
 import { getPatientTimeline } from "../../api/timelineApi";
@@ -29,7 +30,7 @@ import {
   getVerificationTone,
 } from "../../utils/formatters";
 
-function PatientOverviewContent({ patient, patientId }) {
+function PatientOverviewContent({ patient, patientId, onPatientUpdated }) {
   const navigate = useNavigate();
 
   const [documents, setDocuments] = useState([]);
@@ -158,6 +159,12 @@ function PatientOverviewContent({ patient, patientId }) {
           <div className="kpi-meta">Chronological verified entries</div>
         </div>
       </section>
+
+      <LanguagePreferenceCard
+        patient={patient}
+        patientId={patientId}
+        onLanguageUpdated={onPatientUpdated}
+      />
 
       <section className="card">
         <div className="card-header">
@@ -341,8 +348,12 @@ function PatientOverviewContent({ patient, patientId }) {
 export default function PatientOverview() {
   return (
     <PatientIdentityGate>
-      {({ patient, patientId }) => (
-        <PatientOverviewContent patient={patient} patientId={patientId} />
+      {({ patient, patientId, onPatientUpdated }) => (
+        <PatientOverviewContent
+          patient={patient}
+          patientId={patientId}
+          onPatientUpdated={onPatientUpdated}
+        />
       )}
     </PatientIdentityGate>
   );

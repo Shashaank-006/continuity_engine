@@ -1,8 +1,4 @@
-import { findPatientByIdOrReference } from "../utils/patientLookup";
-import {
-  createPatient,
-  generateUniquePatientReference,
-} from "../api/patientApi";
+import apiClient from "../api/apiClient";
 
 export const ACCOUNT_TYPES = {
   ADMIN: "admin",
@@ -14,6 +10,12 @@ const PHONE_REGEX = /^[+\d\s()-]{7,20}$/;
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function mapBackendRole(backendRole) {
+  if (backendRole === "hospital_admin") return ACCOUNT_TYPES.ADMIN;
+  if (backendRole === "patient") return ACCOUNT_TYPES.PATIENT;
+  return null;
 }
 
 export function validateEmail(email) {
@@ -102,16 +104,13 @@ export function validateSignupForm({ role, values }) {
 }
 
 /**
- * TEMPORARY MOCK LOGIN — frontend demonstration only.
- * Replace with a backend POST /api/auth/login call once authentication is built.
- * Never persists raw passwords in browser storage.
+ * Authenticates a Hospital Admin or Patient against POST /api/auth/login.
  */
 export async function mockLogin({
   role,
   email,
   password,
   rememberMe = false,
-  patientIdentifier = "",
 }) {
   const errors = validateLoginForm({ role, email, password });
   if (Object.keys(errors).length > 0) {
@@ -120,26 +119,36 @@ export async function mockLogin({
     throw err;
   }
 
-  await delay(350);
+  const response = await apiClient.post("/api/auth/login", {
+    email: email.trim(),
+    password,
+  });
 
-  let resolvedPatient = null;
-  if (role === ACCOUNT_TYPES.PATIENT && patientIdentifier.trim()) {
-    resolvedPatient = await findPatientByIdOrReference(patientIdentifier.trim());
+  const { access_token: accessToken, user } = response.data;
+  const resolvedRole = mapBackendRole(user?.role);
+
+  if (resolvedRole && role && resolvedRole !== role) {
+    const expectedLabel =
+      resolvedRole === ACCOUNT_TYPES.ADMIN ? "Hospital Admin" : "Patient";
+    throw new Error(
+      `This account is registered as a ${expectedLabel}. Please select ${expectedLabel} above to sign in.`
+    );
   }
 
   return {
-    role,
-    email: email.trim(),
+    role: resolvedRole || role,
+    email: user?.email || email.trim(),
+    fullName: user?.full_name || "",
     rememberMe: Boolean(rememberMe),
-    patient: resolvedPatient,
-    isDemoSession: true,
+    accessToken,
+    user,
+    patientId: user?.patient_id ?? null,
+    isDemoSession: false,
   };
 }
 
 /**
- * TEMPORARY MOCK SIGNUP — frontend demonstration only.
- * Replace with a backend POST /api/auth/register call once authentication is built.
- * Does NOT create an actual user or medical patient record in PostgreSQL.
+ * Registers a Hospital + Admin or Patient account via the FastAPI backend.
  */
 export async function mockSignup({ role, values }) {
   const errors = validateSignupForm({ role, values });
@@ -149,38 +158,65 @@ export async function mockSignup({ role, values }) {
     throw err;
   }
 
-  await delay(300);
-
-  let generatedIdentifier = null;
-  let createdPatientRecord = null;
-
   if (role === ACCOUNT_TYPES.PATIENT) {
-    try {
-      createdPatientRecord = await createPatient({
-        display_name: values.fullName.trim(),
-      });
-      generatedIdentifier = createdPatientRecord.patient_reference;
-    } catch {
-      generatedIdentifier = generateUniquePatientReference();
+    const response = await apiClient.post("/api/auth/register-patient", {
+      full_name: values.fullName.trim(),
+      email: values.email.trim(),
+      password: values.password,
+      patient_reference: values.patientReference?.trim() || null,
+    });
+
+    const { access_token: accessToken, user } = response.data;
+    let patientRecord = null;
+    if (user?.patient_id && accessToken) {
+      const patientResp = await apiClient.get(
+        `/api/patients/${user.patient_id}`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }
+      );
+      patientRecord = patientResp.data;
     }
-  } else {
-    generatedIdentifier = generateUniquePatientReference().replace("CE-", "ADM-");
+
+    return {
+      role,
+      fullName: user?.full_name || values.fullName.trim(),
+      email: user?.email || values.email.trim(),
+      hospitalName: null,
+      designation: null,
+      patientIdentifier: patientRecord?.patient_reference || null,
+      patientId: user?.patient_id ?? null,
+      patientRecordCreated: Boolean(user?.patient_id),
+      accessToken,
+      user,
+      isDemo: false,
+    };
   }
+
+  const response = await apiClient.post("/api/auth/register-hospital", {
+    hospital_name: values.hospitalName.trim(),
+    hospital_email: (values.hospitalEmail || values.email).trim(),
+    hospital_address: values.hospitalAddress?.trim() || null,
+    hospital_phone: values.contactNumber?.trim() || null,
+    admin_full_name: values.fullName.trim(),
+    admin_email: values.email.trim(),
+    password: values.password,
+  });
+
+  const { access_token: accessToken, user } = response.data;
 
   return {
     role,
-    fullName: values.fullName.trim(),
-    email: values.email.trim(),
-    hospitalName:
-      role === ACCOUNT_TYPES.ADMIN ? values.hospitalName.trim() : null,
-    designation:
-      role === ACCOUNT_TYPES.ADMIN && values.designation?.trim()
-        ? values.designation.trim()
-        : null,
-    patientIdentifier: generatedIdentifier,
-    patientId: createdPatientRecord?.id ?? null,
-    patientRecordCreated: Boolean(createdPatientRecord),
-    isDemo: true,
+    fullName: user?.full_name || values.fullName.trim(),
+    email: user?.email || values.email.trim(),
+    hospitalName: values.hospitalName.trim(),
+    designation: values.designation?.trim() || null,
+    patientIdentifier: null,
+    patientId: null,
+    patientRecordCreated: false,
+    accessToken,
+    user,
+    isDemo: false,
   };
 }
 

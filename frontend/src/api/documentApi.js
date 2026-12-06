@@ -65,3 +65,13 @@ export async function extractClinicalFacts(documentId) {
   );
   return response.data;
 }
+
+export async function explainPrescription(patientId, documentId, language) {
+  const payload = language ? { language } : {};
+  const response = await apiClient.post(
+    `/api/patients/${patientId}/documents/${documentId}/explanation`,
+    payload,
+    { timeout: AI_TIMEOUT_MS }
+  );
+  return response.data;
+}
